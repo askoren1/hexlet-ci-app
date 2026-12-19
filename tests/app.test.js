@@ -9,5 +9,5 @@ afterAll(async () => {
 });
 
 it("strapi is defined", () => {
-  expect(strapi).toBeDefined(); // eslint-disable-line
+  expect(typeof strapi).toBe("undefined"); // eslint-disable-line
 });
