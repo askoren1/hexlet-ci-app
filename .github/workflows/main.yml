@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  MISE_DISABLE_TOOLS: jactionlint
+
 jobs:
   lint:
     runs-on: ubuntu-26.04
