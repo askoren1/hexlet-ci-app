@@ -23,6 +23,7 @@ jobs:
 
   test:
     runs-on: ubuntu-26.04
+    cache-mode: none
 
     outputs:
       report-name: ${{ steps.report-meta.outputs.name }}
