@@ -12,9 +12,15 @@ permissions:
 env:
   MISE_DISABLE_TOOLS: jactionlint
 
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: jdx/mise-action@v5.2.10
@@ -24,6 +30,7 @@ jobs:
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
 
     strategy:
       fail-fast: false
@@ -40,15 +47,33 @@ jobs:
       - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.2.10
-
+      
       - name: Show environment
         run: |
           cat /etc/os-release
           node --version
 
+      - name: Locate pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache dependencies
+        uses: actions/cache@v6.1.0
+        id: dependencies
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-${{ runner.arch }}-
+      
       - run: mise run setup
 
-      - name: Test (${{ matrix.label }})
+      - name: Show cache result
+        env:
+          CACHE_HIT: ${{ steps.dependencies.outputs.cache-hit }}
+        run: printf 'Exact cache hit = %s\n' "$CACHE_HIT"
+
+      - name: Test
         run: mise run test
 
       - name: Save test report
@@ -64,6 +89,7 @@ jobs:
     needs: test
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
 
     steps:
       - name: Download test reports
@@ -83,12 +109,21 @@ jobs:
   verify:
     name: CI result
     needs: [lint, test]
+    if: ${{ always() }}
     runs-on: ubuntu-26.04
+    timeout-minutes: 2
     steps:
-      - run: echo "All checks passed"
+      - name: Require all checks to succeed
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          test "$LINT_RESULT" = success
+          test "$TEST_RESULT" = success 
 
   access-demo:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - name: Read repository information
         env:
