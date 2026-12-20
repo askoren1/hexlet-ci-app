@@ -12,9 +12,15 @@ permissions:
 env:
   MISE_DISABLE_TOOLS: jactionlint
 
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: jdx/mise-action@v5.2.10
@@ -22,8 +28,8 @@ jobs:
       - run: mise run lint
 
   test:
-    runs-on: ubuntu-26.04
-    cache-mode: none
+    runs-on: ubuntu-26.04  
+    timeout-minutes: 15
 
     outputs:
       report-name: ${{ steps.report-meta.outputs.name }}
@@ -73,6 +79,7 @@ jobs:
     needs: test
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
 
     steps:
       - name: Download test report
@@ -88,11 +95,13 @@ jobs:
     name: CI result
     needs: [lint, test]
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - run: echo "All checks passed"
 
   access-demo:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     steps:
       - name: Read repository information
         env:
